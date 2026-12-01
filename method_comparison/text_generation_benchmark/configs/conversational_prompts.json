@@ -1,0 +1,64 @@
+{
+  "short": [
+    [
+      {"role": "user", "content": "Explain LoRA in one paragraph."}
+    ],
+    [
+      {"role": "system", "content": "You are a concise machine learning tutor."},
+      {"role": "user", "content": "What is the main difference between LoRA and AdaLoRA?"}
+    ],
+    [
+      {"role": "user", "content": "When should I prefer IA3 over LoRA?"}
+    ],
+    [
+      {"role": "user", "content": "Define parameter-efficient fine-tuning in one sentence."}
+    ],
+    [
+      {"role": "system", "content": "Answer briefly and precisely."},
+      {"role": "user", "content": "What problem does VeRA solve compared with LoRA?"}
+    ]
+  ],
+  "medium": [
+    [
+      {"role": "user", "content": "Compare LoRA and AdaLoRA for adapting a conversational model. Mention their strengths and limitations."}
+    ],
+    [
+      {"role": "system", "content": "You are a helpful assistant specializing in parameter-efficient fine-tuning."},
+      {"role": "user", "content": "I am fine-tuning a chat model on limited GPU memory. Should I use LoRA or IA3?"},
+      {"role": "assistant", "content": "Both reduce trainable parameters, but they trade off flexibility and memory differently."},
+      {"role": "user", "content": "Which one would you recommend for a multi-turn conversational dataset, and why?"}
+    ],
+    [
+      {"role": "user", "content": "Explain how prompt tuning and prefix tuning adapt a language model for dialogue."}
+    ],
+    [
+      {"role": "user", "content": "What are the practical differences between LoRA and Llama Adapter for conversational AI?"}
+    ],
+    [
+      {"role": "system", "content": "Provide balanced technical comparisons."},
+      {"role": "user", "content": "How do LN tuning and HRA reduce the number of trainable parameters?"}
+    ]
+  ],
+  "long": [
+    [
+      {"role": "system", "content": "You are an expert in parameter-efficient fine-tuning for conversational AI."},
+      {"role": "user", "content": "I need to choose a fine-tuning method for a production chatbot. Compare LoRA, AdaLoRA, IA3, VeRA, and Llama Adapter across memory use, training speed, and conversational quality."}
+    ],
+    [
+      {"role": "user", "content": "Design a benchmark plan that compares LoRA, AdaLoRA, BONE, VeRA, and IA3 for a multi-turn dialogue task. Include metrics, prompt categories, and generation settings."}
+    ],
+    [
+      {"role": "system", "content": "You are a research assistant writing a technical survey."},
+      {"role": "user", "content": "Summarize the theoretical foundations of low-rank adaptation methods."},
+      {"role": "assistant", "content": "Low-rank methods constrain weight updates to a low-dimensional subspace, which reduces trainable parameters."},
+      {"role": "user", "content": "Extend that summary to XLora, LN tuning, and conditional prompt tuning, and explain when each is preferable."}
+    ],
+    [
+      {"role": "user", "content": "Explain how to evaluate conversational adapters with single-turn and multi-turn prompts, including how to reserve output tokens and format chat templates."}
+    ],
+    [
+      {"role": "system", "content": "Answer as a senior ML engineer preparing deployment guidance."},
+      {"role": "user", "content": "What are the trade-offs between adapter-based methods and prompt-based methods when deploying a conversational model with strict latency requirements?"}
+    ]
+  ]
+}
