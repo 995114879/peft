@@ -243,6 +243,8 @@ class BenchmarkConfig:
     use_8bit: bool = False
 
     category_generation_params: Optional[dict] = None
+    prompts_file: Optional[str] = None
+    reserve_output_tokens: int = 50
 
     def __post_init__(self) -> None:
         """Validate configuration."""
@@ -257,6 +259,15 @@ class BenchmarkConfig:
 
         if self.max_new_tokens <= 0:
             raise ValueError(f"Invalid max_new_tokens: {self.max_new_tokens}")
+
+        if self.prompts_file is not None and not isinstance(self.prompts_file, str):
+            raise TypeError(f"Invalid prompts_file: {self.prompts_file}")
+
+        if isinstance(self.reserve_output_tokens, bool) or not isinstance(self.reserve_output_tokens, int):
+            raise TypeError(f"Invalid reserve_output_tokens: {self.reserve_output_tokens}")
+
+        if self.reserve_output_tokens < 0:
+            raise ValueError(f"Invalid reserve_output_tokens: {self.reserve_output_tokens}")
 
     @classmethod
     def from_dict(cls, config_dict: dict) -> "BenchmarkConfig":
