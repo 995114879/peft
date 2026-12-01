@@ -309,6 +309,8 @@ class BenchmarkConfig:
         for key, value in config_dict.items():
             if hasattr(self, key):
                 setattr(self, key, value)
+        # re-validate because overrides are applied after __post_init__
+        self.__post_init__()
 
 
 def validate_experiment_path(path: str) -> tuple[str, "BenchmarkConfig"]:

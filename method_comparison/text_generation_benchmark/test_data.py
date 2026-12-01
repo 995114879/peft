@@ -127,6 +127,21 @@ def test_benchmark_config_rejects_invalid_prompt_overrides(overrides, expected_e
         make_config(**overrides)
 
 
+def test_merged_prompt_overrides_are_retained_and_validated():
+    config = make_config()
+
+    config.merge_from_dict({"prompts_file": "custom_prompts.json", "reserve_output_tokens": 12})
+
+    assert config.prompts_file == "custom_prompts.json"
+    assert config.reserve_output_tokens == 12
+
+    with pytest.raises(ValueError):
+        config.merge_from_dict({"reserve_output_tokens": -1})
+
+    with pytest.raises(TypeError):
+        make_config().merge_from_dict({"prompts_file": 123})
+
+
 def test_string_prompts_remain_unchanged():
     tokenizer = SimpleTokenizer(chat_template=CHAT_TEMPLATE)
     config = make_config()
