@@ -28,6 +28,7 @@ if str(BENCHMARK_DIR) not in sys.path:
 
 from data import (  # noqa: E402
     DEFAULT_CONVERSATIONAL_PROMPTS_PATH,
+    DEFAULT_PROMPTS_PATH,
     format_conversational_prompt,
     load_test_prompts,
     prepare_benchmark_prompts,
@@ -153,6 +154,29 @@ def test_string_prompts_remain_unchanged():
     for category, category_prompts in expected.items():
         assert prompts[category] == category_prompts
         assert all(isinstance(prompt, str) for prompt in prompts[category])
+
+
+def test_legacy_string_prompt_config_is_backward_compatible(tmp_path):
+    # Legacy prompt files only contain plain strings and must not require a chat template.
+    legacy_prompts = {
+        "short": ["Say hello."],
+        "medium": ["Explain LoRA.", "Compare LoRA and IA3."],
+        "long": ["Describe in detail how AdaLoRA differs from LoRA."],
+    }
+    legacy_file = tmp_path / "legacy_prompts.json"
+    legacy_file.write_text(json.dumps(legacy_prompts))
+
+    config = make_config(prompts_file=str(legacy_file))
+
+    assert load_test_prompts(config) == legacy_prompts
+
+    tokenizer = SimpleTokenizer()  # no chat_template on purpose
+    prompts = prepare_benchmark_prompts(config, tokenizer, max_input_length=2048)
+
+    assert prompts == legacy_prompts
+
+    # Without an override the default (string-only) prompt file is still used.
+    assert load_test_prompts(make_config()) == load_test_prompts({"prompts_file": DEFAULT_PROMPTS_PATH})
 
 
 def test_conversational_prompts_use_chat_template_and_preserve_role_order():
