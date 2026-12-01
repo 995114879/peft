@@ -67,12 +67,16 @@ class BenchmarkResult:
         device = infer_device()
         torch_accelerator_module = getattr(torch, device, torch.cuda)
         self.run_info = {
-            "timestamp": datetime.datetime.now(tz=datetime.timezone.utc).isoformat(),
+            "timestamp": datetime.datetime.now(tz=datetime.UTC).isoformat(),
             "duration": 0.0,
             "status": self.status.value,
             "hardware": {
-                "num_accelerators": torch_accelerator_module.device_count() if torch_accelerator_module.is_available() else 0,
-                "accelerator_type": torch_accelerator_module.get_device_name(0) if torch_accelerator_module.is_available() else "N/A",
+                "num_accelerators": torch_accelerator_module.device_count()
+                if torch_accelerator_module.is_available()
+                else 0,
+                "accelerator_type": torch_accelerator_module.get_device_name(0)
+                if torch_accelerator_module.is_available()
+                else "N/A",
                 "cuda_version": torch.version.cuda if torch.cuda.is_available() else "N/A",
                 "pytorch_version": torch.__version__,
             },
@@ -108,7 +112,9 @@ class BenchmarkResult:
                 "version": platform.version(),
                 "machine": platform.machine(),
                 "processor": platform.processor(),
-                "accelerator": torch_accelerator_module.get_device_name(0) if torch_accelerator_module.is_available() else "N/A",
+                "accelerator": torch_accelerator_module.get_device_name(0)
+                if torch_accelerator_module.is_available()
+                else "N/A",
             },
         }
 
@@ -136,7 +142,9 @@ class BenchmarkResult:
         if performance_metrics:  # For things like overall tokens/sec if calculated
             self.generation_info.update(performance_metrics)
 
-    def add_memory_log(self, stage: str, ram_mb: float, accelerator_allocated_mb: float, accelerator_reserved_mb: float):
+    def add_memory_log(
+        self, stage: str, ram_mb: float, accelerator_allocated_mb: float, accelerator_reserved_mb: float
+    ):
         """Add a memory usage log entry to generation_info."""
         self.generation_info["memory"]["memory_logs"].append(
             {
@@ -260,7 +268,7 @@ class BenchmarkConfig:
         if self.max_new_tokens <= 0:
             raise ValueError(f"Invalid max_new_tokens: {self.max_new_tokens}")
 
-        if self.prompts_file is not None and not isinstance(self.prompts_file, str):
+        if self.prompts_file is not None and not isinstance(self.prompts_file, (str, os.PathLike)):
             raise TypeError(f"Invalid prompts_file: {self.prompts_file}")
 
         if isinstance(self.reserve_output_tokens, bool) or not isinstance(self.reserve_output_tokens, int):

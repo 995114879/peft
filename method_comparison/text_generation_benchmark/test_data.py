@@ -116,7 +116,6 @@ def test_default_prompt_overrides():
     "overrides,expected_error",
     [
         ({"prompts_file": 123}, TypeError),
-        ({"prompts_file": Path("prompts.json")}, TypeError),
         ({"reserve_output_tokens": -1}, ValueError),
         ({"reserve_output_tokens": 1.5}, TypeError),
         ({"reserve_output_tokens": True}, TypeError),
