@@ -139,6 +139,24 @@ The benchmark automatically runs across all prompt categories for consistent com
 
 Results are tracked separately for each category, allowing analysis of how different PEFT methods perform across varying input lengths.
 
+### Custom and Conversational Prompts
+
+By default, prompts are loaded from `configs/prompts.json`, where each category maps to a list of plain strings. Two benchmark settings customize this:
+
+- `prompts_file`: Path to an alternative prompt JSON file. Relative paths are resolved from the working directory.
+- `reserve_output_tokens`: Number of tokens reserved for the generated response when truncating prompts (default: `50`).
+
+Both settings can be set in `default_benchmark_params.json` or an experiment's `benchmark_params.json`:
+
+```json
+{
+    "prompts_file": "configs/conversational_prompts.json",
+    "reserve_output_tokens": 100
+}
+```
+
+A prompt entry can also be a multi-turn conversation: a list of messages with `role` (`system`, `user`, or `assistant`) and `content`. Conversational prompts are validated to start with an optional system message followed by alternating user and assistant turns, and are formatted with the tokenizer's `chat_template` (including a generation prompt) before truncation. See `configs/conversational_prompts.json` for an example that uses the same `short`/`medium`/`long` categories as the default prompts. Plain string prompts are used unchanged.
+
 ## Results Structure
 
 Results are saved in a structured JSON format with three main sections:
