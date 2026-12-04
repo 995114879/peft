@@ -223,12 +223,15 @@ TEST_CASES = [
 ]
 
 
-# Methods that use the base weight as a floating point tensor and therefore do not support bitsandbytes layers.
-BNB_UNSUPPORTED_CASES = [
-    (DeftConfig, {"r": 4, "target_modules": ["q_proj", "v_proj"]}),
-    (PeanutConfig, {"r": 4, "target_modules": ["q_proj", "v_proj"]}),
-    (C3AConfig, {"block_size": 8, "target_modules": ["q_proj", "v_proj"]}),
-]
+class TinyLinearModel(torch.nn.Module):
+    """Minimal model for checking that a method still works on unquantized nn.Linear layers."""
+
+    def __init__(self, in_features=8, out_features=8):
+        super().__init__()
+        self.linear = torch.nn.Linear(in_features, out_features)
+
+    def forward(self, x):
+        return self.linear(x)
 
 
 def _peft_id(val):
@@ -411,12 +414,37 @@ class TestQuantization:
         check_outputs_similar(out_before, out_unloaded)
 
     @pytest.mark.parametrize("quant", BNB_BACKENDS, ids=_quant_id)
-    @pytest.mark.parametrize("config_cls,config_kwargs", BNB_UNSUPPORTED_CASES, ids=_peft_id)
-    def test_bnb_quantized_targets_raise(self, config_cls, config_kwargs, quant):
-        """Methods that cannot handle bnb weights should refuse the target instead of changing the model silently."""
+    def test_deft_rejects_bnb(self, quant):
+        """DeFT uses the base weight as a float tensor, so it must refuse bitsandbytes layers."""
         model = quant.load_model()
-        with pytest.raises(ValueError, match="does not support bitsandbytes quantized layers"):
-            get_peft_model(model, config_cls(**config_kwargs))
+        with pytest.raises(ValueError, match="DeFT does not support bitsandbytes quantized layers"):
+            get_peft_model(model, DeftConfig(r=4, target_modules=["q_proj", "v_proj"]))
+
+        # The rejection must not affect regular, unquantized layers.
+        model = get_peft_model(TinyLinearModel(), DeftConfig(r=4, target_modules=["linear"]))
+        assert model(torch.randn(2, 8)).shape == (2, 8)
+
+    @pytest.mark.parametrize("quant", BNB_BACKENDS, ids=_quant_id)
+    def test_peanut_rejects_bnb(self, quant):
+        """PEANuT uses the base weight as a float tensor, so it must refuse bitsandbytes layers."""
+        model = quant.load_model()
+        with pytest.raises(ValueError, match="PEANuT does not support bitsandbytes quantized layers"):
+            get_peft_model(model, PeanutConfig(r=4, target_modules=["q_proj", "v_proj"]))
+
+        # The rejection must not affect regular, unquantized layers.
+        model = get_peft_model(TinyLinearModel(), PeanutConfig(r=4, target_modules=["linear"]))
+        assert model(torch.randn(2, 8)).shape == (2, 8)
+
+    @pytest.mark.parametrize("quant", BNB_BACKENDS, ids=_quant_id)
+    def test_c3a_rejects_bnb(self, quant):
+        """C3A uses the base weight as a float tensor, so it must refuse bitsandbytes layers."""
+        model = quant.load_model()
+        with pytest.raises(ValueError, match="C3A does not support bitsandbytes quantized layers"):
+            get_peft_model(model, C3AConfig(block_size=8, target_modules=["q_proj", "v_proj"]))
+
+        # The rejection must not affect regular, unquantized layers.
+        model = get_peft_model(TinyLinearModel(), C3AConfig(block_size=4, target_modules=["linear"]))
+        assert model(torch.randn(2, 8)).shape == (2, 8)
 
     @pytest.mark.parametrize("quant", BNB_BACKENDS, ids=_quant_id)
     def test_unilora_bnb_scales_are_float(self, quant, dummy_input):
