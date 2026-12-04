@@ -419,7 +419,7 @@ class TestQuantization:
             get_peft_model(model, config_cls(**config_kwargs))
 
     @pytest.mark.parametrize("quant", BNB_BACKENDS, ids=_quant_id)
-    def test_unilora_trains_on_bnb_layers(self, quant, dummy_input):
+    def test_unilora_bnb_scales_are_float(self, quant, dummy_input):
         """UniLoRA scales must stay floating point and keep a non-zero adapter contribution and gradient."""
         model = quant.load_model().eval()
         model = get_peft_model(model, UniLoraConfig(target_modules=["q_proj", "v_proj"]))
