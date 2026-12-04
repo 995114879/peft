@@ -420,6 +420,9 @@ class TestQuantization:
         with pytest.raises(ValueError, match="DeFT does not support bitsandbytes quantized layers"):
             get_peft_model(model, DeftConfig(r=4, target_modules=["q_proj", "v_proj"]))
 
+        # The failed injection must leave the base model untouched.
+        assert not any(isinstance(module, BaseTunerLayer) for module in model.modules())
+
         # The rejection must not affect regular, unquantized layers.
         model = get_peft_model(TinyLinearModel(), DeftConfig(r=4, target_modules=["linear"]))
         assert model(torch.randn(2, 8)).shape == (2, 8)
@@ -431,6 +434,9 @@ class TestQuantization:
         with pytest.raises(ValueError, match="PEANuT does not support bitsandbytes quantized layers"):
             get_peft_model(model, PeanutConfig(r=4, target_modules=["q_proj", "v_proj"]))
 
+        # The failed injection must leave the base model untouched.
+        assert not any(isinstance(module, BaseTunerLayer) for module in model.modules())
+
         # The rejection must not affect regular, unquantized layers.
         model = get_peft_model(TinyLinearModel(), PeanutConfig(r=4, target_modules=["linear"]))
         assert model(torch.randn(2, 8)).shape == (2, 8)
@@ -441,6 +447,9 @@ class TestQuantization:
         model = quant.load_model()
         with pytest.raises(ValueError, match="C3A does not support bitsandbytes quantized layers"):
             get_peft_model(model, C3AConfig(block_size=8, target_modules=["q_proj", "v_proj"]))
+
+        # The failed injection must leave the base model untouched.
+        assert not any(isinstance(module, BaseTunerLayer) for module in model.modules())
 
         # The rejection must not affect regular, unquantized layers.
         model = get_peft_model(TinyLinearModel(), C3AConfig(block_size=4, target_modules=["linear"]))
@@ -476,3 +485,12 @@ class TestQuantization:
             out_after = model(dummy_input).logits
 
         assert (out_after - out_before).abs().max() > 1e-6
+
+    def test_unilora_unquantized_scales_are_float(self):
+        """The dtype handling must not change UniLoRA on regular nn.Linear layers."""
+        model = get_peft_model(TinyLinearModel(), UniLoraConfig(target_modules=["linear"]))
+        layer = next(module for module in model.modules() if isinstance(module, UniLoraLayer))
+        for scales_name in ("unilora_scales_A", "unilora_scales_B"):
+            scales = getattr(layer, scales_name)["default"]
+            assert scales.dtype == torch.float32
+            assert (scales != 0).any()
