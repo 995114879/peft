@@ -39,6 +39,10 @@ Cons:
 
 If these tradeoffs do not fit your use case, consider other PEFT methods such as LoRA.
 
+PEANuT uses the frozen weight as a regular floating point tensor, so it does not support bitsandbytes quantized layers
+(`Linear4bit`, `Linear8bitLt`). Targeting such a layer raises a `ValueError`; use an unquantized model or a PEFT method
+with bitsandbytes support, such as LoRA.
+
 The abstract from the paper is:
 
 > Fine-tuning large pre-trained foundation models often yields excellent downstream performance but is prohibitively expensive when updating all parameters. Parameter-efficient fine-tuning (PEFT) methods such as LoRA alleviate this by introducing lightweight update modules, yet they commonly rely on weight-agnostic linear approximations, limiting their expressiveness. In this work, we propose PEANuT, a novel PEFT framework that introduces weight-aware neural tweakers, compact neural modules that generate task-adaptive updates conditioned on frozen pre-trained weights. PEANuT provides a flexible yet efficient way to capture complex update patterns without full model tuning. We theoretically show that PEANuT achieves equivalent or greater expressivity than existing linear PEFT methods with comparable or fewer parameters. Extensive experiments across four benchmarks with over twenty datasets demonstrate that PEANuT consistently outperforms strong baselines in both NLP and vision tasks, while maintaining low computational overhead.
