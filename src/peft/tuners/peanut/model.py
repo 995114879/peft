@@ -19,6 +19,7 @@ import torch
 from peft.tuners.tuners_utils import (
     BaseTuner,
     BaseTunerLayer,
+    check_bnb_quantization_unsupported,
 )
 from peft.utils import TRANSFORMERS_MODELS_TO_PEANUT_TARGET_MODULES_MAPPING
 
@@ -42,6 +43,9 @@ class PeanutModel(BaseTuner):
     **Attributes**:
         - **model** ([`~transformers.PreTrainedModel`]) -- The model to be adapted.
         - **peft_config** ([`PeanutConfig`]): The configuration of the PEANuT model.
+
+    Note:
+        bitsandbytes quantized layers (`bnb.nn.Linear4bit`, `bnb.nn.Linear8bitLt`) are not supported.
     """
 
     prefix: str = "peanut_"
@@ -79,6 +83,8 @@ class PeanutModel(BaseTuner):
             target_base_layer = target.get_base_layer()
         else:
             target_base_layer = target
+
+        check_bnb_quantization_unsupported(target_base_layer, "PEANuT")
 
         if isinstance(target_base_layer, torch.nn.Linear):
             return Linear(

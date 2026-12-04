@@ -113,7 +113,10 @@ class UniLoraLayer(BaseTunerLayer):
         if adapter_name in self.unilora_theta_d.keys():
             base_layer = self.get_base_layer()
             target_device = base_layer.weight.device
-            target_dtype = base_layer.weight.dtype
+            weight_dtype = base_layer.weight.dtype
+            # Quantized layers (e.g. bitsandbytes int8/4-bit) report an integer dtype. Casting the scales to it
+            # truncates values below 1 to zero, so keep the floating point dtype in that case.
+            target_dtype = weight_dtype if weight_dtype.is_floating_point or weight_dtype.is_complex else None
 
             self.unilora_scales_A[adapter_name] = unilora_scales_A.to(device=target_device, dtype=target_dtype)
             self.unilora_scales_B[adapter_name] = unilora_scales_B.to(device=target_device, dtype=target_dtype)

@@ -18,7 +18,7 @@ import warnings
 import torch
 from transformers.pytorch_utils import Conv1D
 
-from peft.tuners.tuners_utils import BaseTuner, BaseTunerLayer
+from peft.tuners.tuners_utils import BaseTuner, BaseTunerLayer, check_bnb_quantization_unsupported
 from peft.utils import TRANSFORMERS_MODELS_TO_DEFT_TARGET_MODULES_MAPPING
 
 from .layer import DeftLayer, DeftLinear
@@ -45,6 +45,9 @@ class DeftModel(BaseTuner):
     **Attributes**:
         - **model** ([`~torch.nn.Module`]) -- The model to be adapted.
         - **peft_config** ([`DeftConfig`]): The configuration of the DEFT model.
+
+    Note:
+        bitsandbytes quantized layers (`bnb.nn.Linear4bit`, `bnb.nn.Linear8bitLt`) are not supported.
     """
 
     prefix: str = "deft_"
@@ -84,6 +87,8 @@ class DeftModel(BaseTuner):
             target_base_layer = target.get_base_layer()
         else:
             target_base_layer = target
+
+        check_bnb_quantization_unsupported(target_base_layer, "DeFT")
 
         if isinstance(target_base_layer, torch.nn.Linear):
             if deft_config.fan_in_fan_out:

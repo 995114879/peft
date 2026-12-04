@@ -23,7 +23,19 @@ import torch
 from accelerate.utils.memory import clear_device_cache
 from transformers import AutoModelForCausalLM, BitsAndBytesConfig, TorchAoConfig
 
-from peft import BOFTConfig, MissConfig, OFTConfig, PacaConfig, ShiraConfig, VeraConfig, get_peft_model
+from peft import (
+    BOFTConfig,
+    C3AConfig,
+    DeftConfig,
+    MissConfig,
+    OFTConfig,
+    PacaConfig,
+    PeanutConfig,
+    ShiraConfig,
+    UniLoraConfig,
+    VeraConfig,
+    get_peft_model,
+)
 from peft.import_utils import (
     is_bnb_4bit_available,
     is_bnb_available,
@@ -32,6 +44,7 @@ from peft.import_utils import (
     is_torchao_ge_v0_18_0,
 )
 from peft.tuners.tuners_utils import BaseTunerLayer
+from peft.tuners.unilora.layer import UniLoraLayer
 from peft.utils import infer_device
 from peft.utils.quantization_utils import (
     Bnb4bitBackend,
@@ -161,6 +174,10 @@ if is_torchao_available():
 if is_gptqmodel_available():
     QUANTIZATION_BACKENDS.append(Gptq4bitLoader())
 
+# Only bitsandbytes is tested for methods that reject quantized layers: unlike torchao, bnb layers subclass
+# nn.Linear while exposing packed or int8 weights, so these methods would silently produce wrong results.
+BNB_BACKENDS = [backend for backend in QUANTIZATION_BACKENDS if isinstance(backend, (Bnb4bitLoader, Bnb8bitLoader))]
+
 
 def _quant_id(backend):
     return backend.name
@@ -203,6 +220,14 @@ TEST_CASES = [
         VeraConfig,
         {"r": 8, "target_modules": ["q_proj", "v_proj"]},
     ),
+]
+
+
+# Methods that use the base weight as a floating point tensor and therefore do not support bitsandbytes layers.
+BNB_UNSUPPORTED_CASES = [
+    (DeftConfig, {"r": 4, "target_modules": ["q_proj", "v_proj"]}),
+    (PeanutConfig, {"r": 4, "target_modules": ["q_proj", "v_proj"]}),
+    (C3AConfig, {"block_size": 8, "target_modules": ["q_proj", "v_proj"]}),
 ]
 
 
@@ -384,3 +409,42 @@ class TestQuantization:
             out_unloaded = model(dummy_input).logits
 
         check_outputs_similar(out_before, out_unloaded)
+
+    @pytest.mark.parametrize("quant", BNB_BACKENDS, ids=_quant_id)
+    @pytest.mark.parametrize("config_cls,config_kwargs", BNB_UNSUPPORTED_CASES, ids=_peft_id)
+    def test_bnb_quantized_targets_raise(self, config_cls, config_kwargs, quant):
+        """Methods that cannot handle bnb weights should refuse the target instead of changing the model silently."""
+        model = quant.load_model()
+        with pytest.raises(ValueError, match="does not support bitsandbytes quantized layers"):
+            get_peft_model(model, config_cls(**config_kwargs))
+
+    @pytest.mark.parametrize("quant", BNB_BACKENDS, ids=_quant_id)
+    def test_unilora_trains_on_bnb_layers(self, quant, dummy_input):
+        """UniLoRA scales must stay floating point and keep a non-zero adapter contribution and gradient."""
+        model = quant.load_model().eval()
+        model = get_peft_model(model, UniLoraConfig(target_modules=["q_proj", "v_proj"]))
+
+        unilora_layers = [module for module in model.modules() if isinstance(module, UniLoraLayer)]
+        assert unilora_layers
+        for layer in unilora_layers:
+            for scales_name in ("unilora_scales_A", "unilora_scales_B"):
+                scales = getattr(layer, scales_name)["default"]
+                assert scales.dtype.is_floating_point
+                assert (scales != 0).any()
+
+        with torch.inference_mode():
+            out_before = model(dummy_input).logits
+
+        model(dummy_input).logits.float().sum().backward()
+        theta_d = model.base_model.unilora_theta_d["default"]
+        assert theta_d.grad is not None
+        assert torch.isfinite(theta_d.grad).all()
+        assert theta_d.grad.abs().sum() > 0
+
+        with torch.no_grad():
+            theta_d.add_(0.5)
+
+        with torch.inference_mode():
+            out_after = model(dummy_input).logits
+
+        assert (out_after - out_before).abs().max() > 1e-6

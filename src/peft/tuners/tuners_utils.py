@@ -32,6 +32,7 @@ from tqdm import tqdm
 from transformers import PreTrainedModel
 from transformers.pytorch_utils import Conv1D
 
+from peft.import_utils import is_bnb_4bit_available, is_bnb_available
 from peft.mapping import PEFT_TYPE_TO_PREFIX_MAPPING
 from peft.utils import INCLUDE_LINEAR_LAYERS_SHORTHAND, UPCAST_DTYPES
 from peft.utils.constants import (
@@ -70,6 +71,29 @@ warn_msg_weight_tying = (
     "Check the discussion here: https://github.com/huggingface/peft/issues/2777"
 )
 _torch_supports_distributed = torch.distributed.is_available()
+
+
+def check_bnb_quantization_unsupported(base_layer: nn.Module, method_name: str) -> None:
+    """Raise if `base_layer` is a bitsandbytes quantized layer.
+
+    Some PEFT methods use the base layer weight as a regular floating point tensor. `bnb.nn.Linear4bit` and
+    `bnb.nn.Linear8bitLt` subclass `nn.Linear` but store a packed or int8 weight, so these methods would produce
+    incorrect outputs or silently drop the adapter on merge. Raise an instructive error instead.
+    """
+    if not is_bnb_available():
+        return
+
+    import bitsandbytes as bnb
+
+    is_quantized = isinstance(base_layer, bnb.nn.Linear8bitLt) or (
+        is_bnb_4bit_available() and isinstance(base_layer, bnb.nn.Linear4bit)
+    )
+    if is_quantized:
+        raise ValueError(
+            f"{method_name} does not support bitsandbytes quantized layers such as {type(base_layer).__name__}. "
+            "The quantized weight cannot be used as a regular floating point weight, which would lead to incorrect "
+            "results. Use an unquantized model or a method with bitsandbytes support, such as LoRA."
+        )
 
 
 @contextmanager
