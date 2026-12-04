@@ -59,6 +59,10 @@ DEFT is currently implemented for `torch.nn.Linear` and `Conv1D` (e.g. gpt-2, vi
 paper (Dreambooth, Dreambench Plus, InsDet, VisualCloze, on Stable Diffusion and a unified model) are available at
 [github.com/MAXNORM8650/DEFT](https://github.com/MAXNORM8650/DEFT).
 
+DEFT uses the frozen weight as a regular floating point tensor, so it does not support bitsandbytes quantized layers
+(`Linear4bit`, `Linear8bitLt`). Targeting such a layer raises a `ValueError`; use an unquantized model or a PEFT method
+with bitsandbytes support, such as LoRA.
+
 If you use DEFT in your work, please cite the paper:
 
 ```bibtex
